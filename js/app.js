@@ -220,13 +220,6 @@ async function renderStart() {
         ${apptForm('startAppt')}
       </details>
       <a class="link" href="#/termine">Alle Termine und Untersuchungen →</a>
-    </section>
-
-    <section class="card area">
-      <h2>📈 Verlauf</h2>
-      <div id="miniChart"></div>
-      <div id="miniPhotos" class="mini-photos"></div>
-      <div class="btn-row"><a class="link" href="#/gewicht">Gewicht →</a> <a class="link" href="#/fotos">Alle Fotos →</a></div>
     </section>`;
 
   bindCheck('q');
@@ -239,16 +232,6 @@ async function renderStart() {
     toast('Gewicht gespeichert');
     renderStart();
   });
-  $('#miniChart').innerHTML = weights.length >= 1 ? weightChart(weights, { height: 160, compact: true }) : '<p class="muted">Noch keine Gewichtswerte.</p>';
-  const photos = (await db.all('photos')).sort((a, b) => b.date.localeCompare(a.date));
-  const us = photos.find(p => p.kind === 'ultraschall');
-  const be = photos.find(p => p.kind === 'bauch');
-  const mp = $('#miniPhotos');
-  if (us || be) {
-    mp.innerHTML = [us, be].filter(Boolean).map(p => `<figure><img src="${blobUrl(p.blob)}" alt="${p.kind === 'bauch' ? 'Bauchfoto' : 'Ultraschallbild'}"><figcaption>${p.kind === 'bauch' ? 'Bauch' : 'Ultraschall'} · SSW ${sswLabel(pDays(p.date))}</figcaption></figure>`).join('');
-  } else {
-    mp.innerHTML = '<p class="muted">Noch keine Fotos. <a href="#/fotos">Foto hinzufügen</a></p>';
-  }
 }
 
 function relDays(iso) {
