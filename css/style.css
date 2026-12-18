@@ -262,3 +262,7 @@ body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 .tabs a.active span { transform: scale(1.1); }
 .toast { bottom: calc(90px + env(safe-area-inset-bottom)); }
 h2.mt { margin-top: .9rem; }
+
+.supp-rows { display: grid; gap: .5rem; margin: .5rem 0; }
+.supp-row { display: grid; grid-template-columns: 1.6fr 1fr auto auto; gap: .5rem; align-items: center; }
+.supp-row .unit { color: var(--muted); font-size: .9rem; min-width: 1.6rem; }

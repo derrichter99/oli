@@ -123,6 +123,7 @@ export function needs(profile, days) {
     kcal: 1900 + (tri === 2 ? 250 : tri === 3 ? 500 : 0),
     prot: Math.round(w * (tri === 1 ? 0.8 : tri === 2 ? 0.9 : 1.0)),
     fol: 550, fe: 27, jod: 230, ca: 1000, mg: 310, dha: 200, b12: 4.5, fib: 30,
+    zn: tri === 1 ? 8.9 : 10.7, vc: tri === 1 ? 95 : 105, vd: 20,
   };
 }
 
@@ -147,9 +148,29 @@ export function sumMeals(meals) {
 
 export function addSupplements(tot, profile, nDays = 1) {
   const t = { ...tot };
-  t.jod += (profile.jodTab || 0) * nDays;
-  t.dha += (profile.dhaTab || 0) * nDays;
+  for (const sp of supplementsOf(profile)) {
+    if (sp.key in t) t[sp.key] += (+sp.amount || 0) * nDays;
+  }
   return t;
+}
+
+// Supplements: Liste aus den Einstellungen. Alte Felder jodTab/dhaTab werden übernommen.
+export const SUPPLEMENT_NUTRIENTS = [
+  { key: 'fol', name: 'Folsäure', unit: 'µg' },
+  { key: 'jod', name: 'Jod', unit: 'µg' },
+  { key: 'dha', name: 'Omega-3', unit: 'mg' },
+  { key: 'zn', name: 'Zink', unit: 'mg' },
+  { key: 'vc', name: 'Vitamin C', unit: 'mg' },
+  { key: 'b12', name: 'Vitamin B12', unit: 'µg' },
+  { key: 'vd', name: 'Vitamin D', unit: 'µg' },
+  { key: 'mg', name: 'Magnesium', unit: 'mg' },
+];
+export function supplementsOf(profile) {
+  if (Array.isArray(profile.supplements)) return profile.supplements;
+  return [
+    { key: 'jod', amount: profile.jodTab || 0 },
+    { key: 'dha', amount: profile.dhaTab || 0 },
+  ];
 }
 
 // Schwerpunkte je Drittel
@@ -170,7 +191,7 @@ export function coverage(avg, need) {
 export function bestFoodsFor(keys, tri, n = 6) {
   const idx = keys.map(k => NUTRIENTS.findIndex(x => x.key === k));
   const cands = FOODS.filter(f => f.nut && levelFor(f, tri) === 'g' && f.p >= 20);
-  const ref = { kcal: 2000, prot: 60, fol: 550, fe: 27, jod: 230, ca: 1000, mg: 310, dha: 200, b12: 4.5, fib: 30 };
+  const ref = { kcal: 2000, prot: 60, fol: 550, fe: 27, jod: 230, ca: 1000, mg: 310, dha: 200, b12: 4.5, fib: 30, zn: 10.7, vc: 105, vd: 20 };
   const scored = cands.map(f => {
     let s = 0;
     idx.forEach((i, j) => { s += Math.min(1, f.nut[i] * f.p / 100 / ref[keys[j]]); });
@@ -181,7 +202,7 @@ export function bestFoodsFor(keys, tri, n = 6) {
 }
 
 export function mealIdeasFor(keys, tri, n = 5) {
-  const ref = { kcal: 2000, prot: 60, fol: 550, fe: 27, jod: 230, ca: 1000, mg: 310, dha: 200, b12: 4.5, fib: 30 };
+  const ref = { kcal: 2000, prot: 60, fol: 550, fe: 27, jod: 230, ca: 1000, mg: 310, dha: 200, b12: 4.5, fib: 30, zn: 10.7, vc: 105, vd: 20 };
   const list = MEAL_IDEAS.filter(m => m.items.every(([name]) => {
     const f = foodByName(name);
     return f && levelFor(f, tri) !== 'r';

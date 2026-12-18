@@ -5,7 +5,7 @@ import {
   pregDaysAt, sswLabel, dueDate, trimester,
   searchFoods, riskHints, levelFor, LEVEL, foodByName,
   needs, nutrientsOf, sumMeals, addSupplements, FOCUS, coverage, bestFoodsFor, mealIdeasFor,
-  gainRange, bmiOf, corridorAt,
+  gainRange, bmiOf, corridorAt, supplementsOf, SUPPLEMENT_NUTRIENTS,
 } from './logic.js';
 import { lineChart } from './chart.js';
 
@@ -151,7 +151,7 @@ function renderOnboarding() {
       weightStart: kg,
       weightBefore: parseFloat(fd.get('before')) || kg,
       height: parseFloat(fd.get('height')) || null,
-      jodTab: 0, dhaTab: 0,
+      supplements: [{ key: 'jod', amount: 0 }, { key: 'dha', amount: 0 }],
       created: today(),
     };
     await saveProfile(p);
@@ -341,7 +341,7 @@ async function renderMeals() {
         <button class="btn small" id="nextDay" aria-label="Nächster Tag" ${mealDate >= today() ? 'disabled' : ''}>›</button>
       </div>
       <h2 class="mt">Was brauchst du, was hast du gegessen?</h2>
-      <p class="muted">SSW ${sswLabel(days)} · ${tri}. Drittel${profile.jodTab || profile.dhaTab ? ' · Tabletten aus den Einstellungen sind eingerechnet' : ''}</p>
+      <p class="muted">SSW ${sswLabel(days)} · ${tri}. Drittel${supplementsOf(profile).some(x => +x.amount > 0) ? ' · Supplements sind eingerechnet' : ''}</p>
       ${bars(tot, need)}
     </section>
 
@@ -446,12 +446,10 @@ async function renderProfil() {
           <label>Gewicht vor der Schwangerschaft (kg)<input type="number" step="0.1" name="before" value="${profile.weightBefore || ''}" inputmode="decimal"></label>
           <label>Größe (cm)<input type="number" name="height" value="${profile.height || ''}" inputmode="numeric"></label>
         </div>
-        <fieldset><legend>Tabletten pro Tag (werden im Nährstoff-Tracking mitgezählt)</legend>
-          <div class="row">
-            <label>Jod (µg)<input type="number" name="jod" min="0" max="500" value="${profile.jodTab || 0}" inputmode="numeric"></label>
-            <label>DHA (mg)<input type="number" name="dha" min="0" max="2000" value="${profile.dhaTab || 0}" inputmode="numeric"></label>
-          </div>
-          <p class="hint-text">Folsäure-Tabletten (400 µg) kommen zusätzlich zum Folat aus dem Essen und werden deshalb nicht eingerechnet.</p>
+        <fieldset><legend>Supplements pro Tag</legend>
+          <p class="hint-text">Trag ein, was Oli täglich nimmt. Die Mengen stehen auf der Packung und werden im Nährstoff-Tracking mitgezählt. Folio enthält zum Beispiel Folsäure und Jod, dafür also zwei Zeilen anlegen.</p>
+          <div id="suppRows" class="supp-rows"></div>
+          <button type="button" class="btn small" id="addSupp">+ Supplement hinzufügen</button>
         </fieldset>
         <button class="btn primary">Speichern</button>
       </form>
@@ -473,6 +471,25 @@ async function renderProfil() {
     </section>`;
 
   const form = $('#prF');
+  const rows = $('#suppRows');
+  const suppRow = sp => {
+    const div = document.createElement('div');
+    div.className = 'supp-row';
+    const unit = k => SUPPLEMENT_NUTRIENTS.find(n => n.key === k).unit;
+    div.innerHTML = `<select aria-label="Nährstoff">${SUPPLEMENT_NUTRIENTS.map(n => `<option value="${n.key}" ${n.key === sp.key ? 'selected' : ''}>${n.name}</option>`).join('')}</select>
+      <input type="number" min="0" max="5000" step="any" value="${+sp.amount || ''}" placeholder="0" inputmode="decimal" aria-label="Menge pro Tag">
+      <span class="unit">${unit(sp.key)}</span>
+      <button type="button" class="icon-del" aria-label="Supplement entfernen">🗑</button>`;
+    div.querySelector('select').addEventListener('change', e => { div.querySelector('.unit').textContent = unit(e.target.value); });
+    div.querySelector('.icon-del').addEventListener('click', () => div.remove());
+    rows.appendChild(div);
+  };
+  supplementsOf(profile).forEach(suppRow);
+  $('#addSupp').addEventListener('click', () => {
+    const used = $$('select', rows).map(x => x.value);
+    const next = SUPPLEMENT_NUTRIENTS.find(n => !used.includes(n.key)) || SUPPLEMENT_NUTRIENTS[0];
+    suppRow({ key: next.key, amount: 0 });
+  });
   let etChanged = false;
   form.et.addEventListener('change', () => { etChanged = true; });
   form.addEventListener('submit', async e => {
@@ -485,8 +502,11 @@ async function renderProfil() {
     profile.ssw = { date: today(), w, d };
     profile.weightBefore = parseFloat(form.before.value) || profile.weightBefore;
     profile.height = parseFloat(form.height.value) || null;
-    profile.jodTab = +form.jod.value || 0;
-    profile.dhaTab = +form.dha.value || 0;
+    profile.supplements = $$('.supp-row', form).map(r => ({
+      key: r.querySelector('select').value,
+      amount: parseFloat(r.querySelector('input').value) || 0,
+    }));
+    delete profile.jodTab; delete profile.dhaTab;
     await saveProfile(profile);
     toast('Gespeichert');
     route();
