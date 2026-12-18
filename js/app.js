@@ -431,7 +431,7 @@ async function renderMeals() {
 
 // ---------- 4. Kotz-Counter ----------
 const KOTZ = {
-  wuergen: { label: 'Würgen', icon: '😖' },
+  wuergen: { label: 'Würgen', icon: '🤢' },
   kotzen: { label: 'Gekotzt', icon: '🤮' },
 };
 
@@ -468,7 +468,7 @@ async function renderKotz() {
         const w = cnt(ev, 'wuergen'), k = cnt(ev, 'kotzen');
         return `<li><span class="kd-date">${d === t ? 'Heute' : fmtDate(d, { weekday: 'short', day: 'numeric', month: 'numeric' })}</span>
           <span class="kd-bar"><span class="seg-w" style="width:${w / max * 100}%"></span><span class="seg-k" style="width:${k / max * 100}%"></span></span>
-          <span class="kd-num">${w ? w + '× 😖' : ''} ${k ? k + '× 🤮' : ''}</span></li>`;
+          <span class="kd-num">${w ? w + '× 🤢' : ''} ${k ? k + '× 🤮' : ''}</span></li>`;
       }).join('')}</ul>
     </section>`;
 
