@@ -1,12 +1,12 @@
 // Kleine IndexedDB-Hilfe. Alle Daten bleiben auf dem Gerät.
 const DB_NAME = 'olis-app';
-const STORES = ['kv', 'appointments', 'results', 'weights', 'photos', 'meals'];
+const STORES = ['kv', 'appointments', 'results', 'weights', 'photos', 'meals', 'kotz'];
 let dbPromise;
 
 function open() {
   if (!dbPromise) {
     dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, 1);
+      const req = indexedDB.open(DB_NAME, 2);
       req.onupgradeneeded = () => {
         const db = req.result;
         for (const s of STORES) {

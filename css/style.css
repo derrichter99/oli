@@ -248,7 +248,7 @@ body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 .icon-link:focus-visible { outline: 2px solid #fff; }
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-  display: grid; grid-template-columns: repeat(3, 1fr);
+  display: grid; grid-template-columns: repeat(4, 1fr);
   background: var(--card); border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
   box-shadow: 0 -4px 14px rgba(60, 30, 40, .06);
@@ -266,3 +266,27 @@ h2.mt { margin-top: .9rem; }
 .supp-rows { display: grid; gap: .5rem; margin: .5rem 0; }
 .supp-row { display: grid; grid-template-columns: 1.6fr 1fr auto auto; gap: .5rem; align-items: center; }
 .supp-row .unit { color: var(--muted); font-size: .9rem; min-width: 1.6rem; }
+
+/* ----- Kotz-Counter ----- */
+.kotz-btns { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin-bottom: .6rem; }
+.kotz-btn {
+  font: inherit; cursor: pointer; border: 0; border-radius: 20px; padding: 1.1rem .5rem;
+  display: flex; flex-direction: column; align-items: center; gap: .2rem; color: var(--ink);
+  -webkit-tap-highlight-color: transparent; transition: transform .08s;
+}
+.kotz-btn:active { transform: scale(.96); }
+.kotz-btn.wuergen { background: var(--warn-soft); }
+.kotz-btn.kotzen { background: #e6f2df; }
+.kb-icon { font-size: 2.6rem; line-height: 1; }
+.kb-count { font-size: 2.2rem; font-weight: 800; }
+.kb-label { font-weight: 700; font-size: .95rem; }
+.kotz-legend { font-size: .85rem; color: var(--muted); display: flex; align-items: center; gap: .35rem; margin-bottom: .4rem; }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; margin-left: .4rem; }
+.sw.wuergen, .seg-w { background: var(--warn); }
+.sw.kotzen, .seg-k { background: #6aa84f; }
+.kotz-days { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.kotz-days li { display: grid; grid-template-columns: 5.2rem 1fr 6.5rem; gap: .5rem; align-items: center; font-size: .85rem; }
+.kd-date { color: var(--muted); white-space: nowrap; }
+.kd-bar { display: flex; height: 12px; background: var(--bg); border-radius: 99px; overflow: hidden; }
+.kd-num { text-align: right; white-space: nowrap; }
+.tabs a { font-size: .72rem; }

@@ -39,6 +39,7 @@ const ROUTES = {
   essen: { title: 'Was kann ich essen?', render: renderCheck },
   naehrstoffe: { title: 'Nährstoffe heute', render: renderMeals },
   gewicht: { title: 'Gewicht', render: renderWeight },
+  kotz: { title: 'Kotz-Counter', render: renderKotz },
   einstellungen: { title: 'Einstellungen', render: renderProfil },
 };
 
@@ -426,6 +427,63 @@ async function renderMeals() {
     toast('Mahlzeit eingetragen');
     renderMeals();
   }));
+}
+
+// ---------- 4. Kotz-Counter ----------
+const KOTZ = {
+  wuergen: { label: 'Würgen', icon: '😖' },
+  kotzen: { label: 'Gekotzt', icon: '🤮' },
+};
+
+async function renderKotz() {
+  const all = (await db.all('kotz')).sort((a, b) => a.ts - b.ts);
+  const dayOf = e => toISODate(new Date(e.ts));
+  const t = today();
+  const todayEv = all.filter(e => dayOf(e) === t);
+  const cnt = (list, k) => list.filter(e => e.kind === k).length;
+  const days = [];
+  for (let i = 0; i < 14; i++) days.push(addDays(t, -i));
+  const max = Math.max(1, ...days.map(d => all.filter(e => dayOf(e) === d).length));
+  const last = all[all.length - 1];
+  const kotzToday = cnt(todayEv, 'kotzen');
+
+  view.innerHTML = `
+    <section class="card">
+      <h2>Heute</h2>
+      <div class="kotz-btns">
+        ${Object.entries(KOTZ).map(([k, v]) => `<button class="kotz-btn ${k}" data-k="${k}">
+          <span class="kb-icon" aria-hidden="true">${v.icon}</span>
+          <span class="kb-count">${cnt(todayEv, k)}</span>
+          <span class="kb-label">${v.label} +1</span></button>`).join('')}
+      </div>
+      ${last ? `<p class="muted">Zuletzt: ${KOTZ[last.kind].label}, ${new Date(last.ts).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} Uhr
+        <button class="btn small" id="undo">Rückgängig</button></p>` : ''}
+      ${kotzToday >= 3 ? `<div class="hint warn">Heute schon ${kotzToday} Mal erbrochen. Viel in kleinen Schlucken trinken. Wenn kaum etwas drin bleibt, dir schwindelig ist oder du kaum Wasser lassen musst: bitte bei der Ärztin oder Hebamme melden.</div>` : ''}
+    </section>
+    <section class="card">
+      <h2>Letzte 14 Tage</h2>
+      <div class="kotz-legend"><span class="sw wuergen"></span> Würgen <span class="sw kotzen"></span> Gekotzt</div>
+      <ul class="kotz-days">${days.map(d => {
+        const ev = all.filter(e => dayOf(e) === d);
+        const w = cnt(ev, 'wuergen'), k = cnt(ev, 'kotzen');
+        return `<li><span class="kd-date">${d === t ? 'Heute' : fmtDate(d, { weekday: 'short', day: 'numeric', month: 'numeric' })}</span>
+          <span class="kd-bar"><span class="seg-w" style="width:${w / max * 100}%"></span><span class="seg-k" style="width:${k / max * 100}%"></span></span>
+          <span class="kd-num">${w ? w + '× 😖' : ''} ${k ? k + '× 🤮' : ''}</span></li>`;
+      }).join('')}</ul>
+    </section>`;
+
+  $$('.kotz-btn').forEach(b => b.addEventListener('click', async () => {
+    await db.put('kotz', { id: uid(), ts: Date.now(), kind: b.dataset.k });
+    if (navigator.vibrate) navigator.vibrate(30);
+    renderKotz();
+  }));
+  const undo = $('#undo');
+  if (undo) undo.addEventListener('click', async () => { await db.del('kotz', last.id); toast('Letzter Eintrag gelöscht'); renderKotz(); });
+}
+
+function toISODate(d) {
+  const z = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
 }
 
 // ---------- Profil ----------
