@@ -68,7 +68,6 @@ const ROUTES = {
   termine: { title: 'Termine & Untersuchungen', render: renderTermine },
   gewicht: { title: 'Gewicht', render: renderWeight },
   fotos: { title: 'Fotos', render: renderPhotos },
-  verlauf: { title: 'Verlauf', render: renderVerlauf },
   profil: { title: 'Profil & Daten', render: renderProfil },
 };
 
@@ -227,7 +226,7 @@ async function renderStart() {
       <h2>📈 Verlauf</h2>
       <div id="miniChart"></div>
       <div id="miniPhotos" class="mini-photos"></div>
-      <a class="link" href="#/verlauf">Ganzen Verlauf ansehen →</a>
+      <div class="btn-row"><a class="link" href="#/gewicht">Gewicht →</a> <a class="link" href="#/fotos">Alle Fotos →</a></div>
     </section>`;
 
   bindCheck('q');
@@ -690,52 +689,6 @@ async function renderMeals() {
     toast('Mahlzeit eingetragen');
     renderMeals();
   }));
-}
-
-// ---------- Verlauf ----------
-async function renderVerlauf() {
-  const weights = await sortedWeights();
-  const photos = (await db.all('photos')).sort((a, b) => a.date.localeCompare(b.date));
-  const meals = await db.all('meals');
-
-  // Nährstoffe pro Woche (letzte 6 Wochen)
-  const rows = [];
-  for (let i = 0; i < 6; i++) {
-    const end = addDays(today(), -7 * i);
-    const start = addDays(end, -6);
-    const wk = meals.filter(m => m.date >= start && m.date <= end);
-    const n = new Set(wk.map(m => m.date)).size;
-    if (!n) continue;
-    const sum = addSupplements(sumMeals(wk), profile, n);
-    const need = needs(profile, pDays(end));
-    rows.push({ label: 'SSW ' + Math.floor(pDays(end) / 7), cov: coverage(Object.fromEntries(Object.entries(sum).map(([k, v]) => [k, v / n])), need) });
-  }
-  const keys = ['prot', 'fol', 'fe', 'jod', 'ca', 'dha'];
-
-  view.innerHTML = `
-    <section class="card">
-      <h2>⚖️ Gewicht</h2>
-      ${weights.length ? weightChart(weights) : '<p class="muted">Noch keine Werte.</p>'}
-      <a class="link" href="#/gewicht">Gewicht eintragen →</a>
-    </section>
-    <section class="card">
-      <h2>🥗 Nährstoffe pro Woche</h2>
-      ${rows.length ? `<div class="heat" style="--cols:${keys.length}">
-        <span></span>${keys.map(k => `<span class="hh">${NUTRIENTS.find(n => n.key === k).name}</span>`).join('')}
-        ${rows.map(r => `<span class="hl">${r.label}</span>${keys.map(k => {
-          const p = r.cov[k];
-          const cls = p >= 0.9 ? 'ok' : p >= 0.6 ? 'warn' : 'no';
-          return `<span class="hc ${cls}">${Math.round(p * 100)} %</span>`;
-        }).join('')}`).join('')}
-      </div><p class="muted">Anteil des Tagesbedarfs, im Schnitt über die Tage mit Einträgen.</p>` : '<p class="muted">Noch keine Mahlzeiten eingetragen.</p>'}
-      <a class="link" href="#/mahlzeiten">Zu den Mahlzeiten →</a>
-    </section>
-    <section class="card">
-      <h2>📷 Fotos</h2>
-      ${photoGrid(photos)}
-      <a class="link" href="#/fotos">Foto hinzufügen →</a>
-    </section>`;
-  bindPhotoGrid(photos, renderVerlauf);
 }
 
 // ---------- Profil ----------
