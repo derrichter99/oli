@@ -241,3 +241,24 @@ details.cat summary { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   .drawer, .toast { transition: none; }
 }
+
+/* ----- Drei Bereiche: Tab-Leiste unten ----- */
+body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+.icon-link { font-size: 1.3rem; text-decoration: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; }
+.icon-link:focus-visible { outline: 2px solid #fff; }
+.tabs {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  background: var(--card); border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+  box-shadow: 0 -4px 14px rgba(60, 30, 40, .06);
+}
+.tabs a {
+  display: flex; flex-direction: column; align-items: center; gap: .1rem;
+  padding: .55rem 0 .6rem; text-decoration: none; color: var(--muted); font-size: .8rem; font-weight: 600;
+}
+.tabs a span { font-size: 1.35rem; line-height: 1.2; }
+.tabs a.active { color: var(--brand); }
+.tabs a.active span { transform: scale(1.1); }
+.toast { bottom: calc(90px + env(safe-area-inset-bottom)); }
+h2.mt { margin-top: .9rem; }

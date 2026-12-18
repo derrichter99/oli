@@ -30,57 +30,36 @@ function pDays(iso) { return pregDaysAt(profile, iso); }
 function curDays() { return pDays(today()); }
 function curTri() { return trimester(Math.max(0, curDays())); }
 
-const objectUrls = [];
-function blobUrl(blob) {
-  const u = URL.createObjectURL(blob);
-  objectUrls.push(u);
-  return u;
-}
-function freeUrls() { while (objectUrls.length) URL.revokeObjectURL(objectUrls.pop()); }
-
 async function sortedWeights() {
   return (await db.all('weights')).sort((a, b) => a.date.localeCompare(b.date));
 }
-async function sortedAppointments() {
-  return (await db.all('appointments')).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
-}
-
-// ---------- Menü ----------
-const drawer = $('#drawer');
-const scrim = $('#scrim');
-const menuBtn = $('#menuBtn');
-function setMenu(open) {
-  drawer.classList.toggle('open', open);
-  scrim.hidden = !open;
-  menuBtn.setAttribute('aria-expanded', open);
-  drawer.setAttribute('aria-hidden', !open);
-}
-menuBtn.addEventListener('click', () => setMenu(!drawer.classList.contains('open')));
-scrim.addEventListener('click', () => setMenu(false));
-drawer.addEventListener('click', e => { if (e.target.closest('a')) setMenu(false); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { setMenu(false); closeLightbox(); } });
 
 // ---------- Router ----------
 const ROUTES = {
-  start: { title: 'Olis App', render: renderStart },
-  check: { title: 'Kann ich das essen?', render: renderCheck },
-  mahlzeiten: { title: 'Mahlzeiten', render: renderMeals },
-  termine: { title: 'Termine & Untersuchungen', render: renderTermine },
+  essen: { title: 'Was kann ich essen?', render: renderCheck },
+  naehrstoffe: { title: 'Nährstoffe heute', render: renderMeals },
   gewicht: { title: 'Gewicht', render: renderWeight },
-  fotos: { title: 'Fotos', render: renderPhotos },
-  profil: { title: 'Profil & Daten', render: renderProfil },
+  einstellungen: { title: 'Einstellungen', render: renderProfil },
 };
 
 async function route() {
-  setMenu(false);
-  closeLightbox();
-  freeUrls();
   profile = await getProfile();
-  if (!profile) { $('#pageTitle').textContent = 'Willkommen'; return renderOnboarding(); }
-  const name = (location.hash.replace(/^#\/?/, '') || 'start').split('?')[0];
-  const r = ROUTES[name] || ROUTES.start;
+  const tabs = $('#tabs');
+  if (!profile) {
+    $('#pageTitle').textContent = 'Willkommen';
+    tabs.hidden = true; $('#settingsBtn').hidden = true;
+    return renderOnboarding();
+  }
+  tabs.hidden = false; $('#settingsBtn').hidden = false;
+  const name = (location.hash.replace(/^#\/?/, '') || 'essen').split('?')[0];
+  const key = ROUTES[name] ? name : 'essen';
+  const r = ROUTES[key];
   $('#pageTitle').textContent = r.title;
-  $$('#drawer a').forEach(a => a.classList.toggle('active', a.dataset.route === name));
+  $$('#tabs a').forEach(a => {
+    const on = a.dataset.route === key;
+    a.classList.toggle('active', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
   const badge = $('#sswBadge');
   badge.hidden = false;
   badge.textContent = 'SSW ' + sswLabel(curDays());
@@ -157,8 +136,8 @@ function renderOnboarding() {
       </fieldset>
       <label>Dein Gewicht heute (kg)<input type="number" name="kg" step="0.1" min="30" max="200" required inputmode="decimal"></label>
       <label>Gewicht vor der Schwangerschaft (kg, optional)<input type="number" name="before" step="0.1" min="30" max="200" inputmode="decimal"></label>
-      <label>Größe (cm, optional)<input type="number" name="height" min="120" max="220" inputmode="numeric"></label>
-      <p class="hint-text">Mit Größe und Gewicht vor der Schwangerschaft zeigt die App den empfohlenen Bereich für die Gewichtszunahme.</p>
+      <label>Größe (cm)<input type="number" name="height" min="120" max="220" required inputmode="numeric"></label>
+      <p class="hint-text">Aus Größe und Gewicht vor der Schwangerschaft berechnet die App, wie viel Zunahme gesund ist.</p>
       <button class="btn primary" type="submit">Los geht's</button>
     </form>
     <p class="disclaimer">Diese App gibt Orientierung, ersetzt aber nicht die Beratung durch Ärztin oder Hebamme.</p>
@@ -177,60 +156,8 @@ function renderOnboarding() {
     };
     await saveProfile(p);
     await db.put('weights', { id: uid(), date: today(), kg });
-    location.hash = '#/start';
+    location.hash = '#/essen';
     route();
-  });
-}
-
-// ---------- Start ----------
-async function renderStart() {
-  const days = curDays();
-  const due = dueDate(profile);
-  const left = daysBetween(today(), due);
-  const weights = await sortedWeights();
-  const last = weights[weights.length - 1];
-  const weighDue = !last || daysBetween(last.date, today()) >= 7;
-  const appts = (await sortedAppointments()).filter(a => a.date >= today());
-  const next = appts[0];
-
-  view.innerHTML = `
-    <p class="greeting">SSW <strong>${sswLabel(days)}</strong> · ${left >= 0 ? `noch ${left} Tage bis zum ${fmtDate(due, { day: 'numeric', month: 'long' })}` : 'Entbindungstermin erreicht'}</p>
-    ${weighDue ? `<section class="card banner">
-      <h2>⚖️ Zeit für das Wochengewicht</h2>
-      <form id="quickWeight" class="inline-form">
-        <input type="number" name="kg" step="0.1" min="30" max="200" placeholder="kg" required inputmode="decimal" aria-label="Gewicht in kg">
-        <button class="btn primary">Speichern</button>
-      </form>
-    </section>` : ''}
-
-    <section class="card area" id="area-check">
-      <h2>🍽️ Kann ich das essen?</h2>
-      ${checkWidget('q')}
-    </section>
-
-    <section class="card area">
-      <h2>📅 Termine</h2>
-      ${next ? `<div class="next-appt">
-        <div class="date-block"><span>${fmtDate(next.date, { day: 'numeric' })}</span><small>${fmtDate(next.date, { month: 'short' })}</small></div>
-        <div><strong>${esc(next.title)}</strong><br><small>${fmtDate(next.date, { weekday: 'long' })}${next.time ? ', ' + esc(next.time) + ' Uhr' : ''}${next.place ? ' · ' + esc(next.place) : ''}</small>
-        <br><small class="muted">${relDays(next.date)}</small></div>
-      </div>` : '<p class="muted">Kein Termin geplant.</p>'}
-      <details class="add">
-        <summary>+ Neuen Termin eintragen</summary>
-        ${apptForm('startAppt')}
-      </details>
-      <a class="link" href="#/termine">Alle Termine und Untersuchungen →</a>
-    </section>`;
-
-  bindCheck('q');
-  bindApptForm('startAppt', renderStart);
-  const qw = $('#quickWeight');
-  if (qw) qw.addEventListener('submit', async e => {
-    e.preventDefault();
-    const kg = parseFloat(new FormData(qw).get('kg'));
-    await db.put('weights', { id: uid(), date: today(), kg });
-    toast('Gewicht gespeichert');
-    renderStart();
   });
 }
 
@@ -243,7 +170,7 @@ function relDays(iso) {
   return `vor ${-d} Tagen`;
 }
 
-// ---------- Lebensmittel-Check (eigene Seite) ----------
+// ---------- 1. Was kann ich essen? ----------
 function renderCheck() {
   const tri = curTri();
   view.innerHTML = `<section class="card">
@@ -270,93 +197,6 @@ function renderCheck() {
     input.value = b.dataset.q;
     renderCheckResults($('#q2-res'), b.dataset.q);
     input.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }));
-}
-
-// ---------- Termine & Untersuchungen ----------
-function apptForm(id) {
-  return `<form id="${id}" class="form">
-    <label>Was?<input name="title" required placeholder="z. B. Vorsorge bei Dr. Müller" list="apptTypes"></label>
-    <datalist id="apptTypes">
-      <option value="Vorsorgeuntersuchung"><option value="Ultraschall"><option value="Blutabnahme">
-      <option value="Zuckertest (oGTT)"><option value="Hebamme"><option value="Geburtsvorbereitungskurs"><option value="CTG">
-    </datalist>
-    <div class="row">
-      <label>Datum<input type="date" name="date" required value="${today()}"></label>
-      <label>Uhrzeit<input type="time" name="time"></label>
-    </div>
-    <label>Ort / Praxis (optional)<input name="place"></label>
-    <button class="btn primary">Termin speichern</button>
-  </form>`;
-}
-function bindApptForm(id, after) {
-  $('#' + id).addEventListener('submit', async e => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    await db.put('appointments', { id: uid(), title: fd.get('title').trim(), date: fd.get('date'), time: fd.get('time'), place: fd.get('place').trim() });
-    toast('Termin gespeichert');
-    after();
-  });
-}
-
-async function renderTermine() {
-  const appts = await sortedAppointments();
-  const upcoming = appts.filter(a => a.date >= today());
-  const past = appts.filter(a => a.date < today()).reverse();
-  const results = (await db.all('results')).sort((a, b) => b.date.localeCompare(a.date));
-
-  const apptItem = a => `<li class="item">
-      <div class="date-block small"><span>${fmtDate(a.date, { day: 'numeric' })}</span><small>${fmtDate(a.date, { month: 'short' })}</small></div>
-      <div class="grow"><strong>${esc(a.title)}</strong><br><small>${fmtDate(a.date, { weekday: 'short' })}${a.time ? ', ' + esc(a.time) + ' Uhr' : ''}${a.place ? ' · ' + esc(a.place) : ''} · SSW ${sswLabel(pDays(a.date))}</small></div>
-      <button class="icon-del" data-del-appt="${a.id}" aria-label="Termin löschen">🗑</button>
-    </li>`;
-
-  view.innerHTML = `
-    <section class="card">
-      <h2>📅 Nächste Termine</h2>
-      ${upcoming.length ? `<ul class="list">${upcoming.map(apptItem).join('')}</ul>` : '<p class="muted">Keine anstehenden Termine.</p>'}
-      <details class="add"><summary>+ Neuen Termin eintragen</summary>${apptForm('apptF')}</details>
-      ${past.length ? `<details class="past"><summary>Vergangene Termine (${past.length})</summary><ul class="list">${past.map(apptItem).join('')}</ul></details>` : ''}
-    </section>
-
-    <section class="card">
-      <h2>🩺 Untersuchungen &amp; Ergebnisse</h2>
-      <details class="add" ${results.length ? '' : 'open'}><summary>+ Ergebnis eintragen</summary>
-        <form id="resF" class="form">
-          <label>Untersuchung<input name="test" required list="testTypes" placeholder="z. B. Blutbild"></label>
-          <datalist id="testTypes">
-            <option value="Blutbild (Hb / Eisen)"><option value="Blutdruck"><option value="Urin"><option value="Zuckertest (oGTT)">
-            <option value="Toxoplasmose"><option value="Ultraschall"><option value="Ersttrimesterscreening"><option value="NIPT">
-            <option value="Feindiagnostik"><option value="CTG"><option value="Gruppe-B-Streptokokken">
-          </datalist>
-          <label>Datum<input type="date" name="date" required value="${today()}"></label>
-          <label>Ergebnis / Werte<textarea name="result" rows="2" placeholder="z. B. Hb 11,8 g/dl, alles in Ordnung"></textarea></label>
-          <label>Notiz (optional)<textarea name="note" rows="2"></textarea></label>
-          <button class="btn primary">Ergebnis speichern</button>
-        </form>
-      </details>
-      ${results.length ? `<ul class="list">${results.map(r => `<li class="item result">
-          <div class="grow"><strong>${esc(r.test)}</strong> <small class="muted">${fmtDate(r.date, { day: 'numeric', month: 'short', year: 'numeric' })} · SSW ${sswLabel(pDays(r.date))}</small>
-          ${r.result ? `<p>${esc(r.result)}</p>` : ''}${r.note ? `<p class="muted">${esc(r.note)}</p>` : ''}</div>
-          <button class="icon-del" data-del-res="${r.id}" aria-label="Ergebnis löschen">🗑</button>
-        </li>`).join('')}</ul>` : '<p class="muted">Noch keine Ergebnisse eingetragen.</p>'}
-    </section>`;
-
-  bindApptForm('apptF', renderTermine);
-  $('#resF').addEventListener('submit', async e => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    await db.put('results', { id: uid(), test: fd.get('test').trim(), date: fd.get('date'), result: fd.get('result').trim(), note: fd.get('note').trim() });
-    toast('Ergebnis gespeichert');
-    renderTermine();
-  });
-  $$('[data-del-appt]').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm('Diesen Termin löschen?')) return;
-    await db.del('appointments', b.dataset.delAppt); renderTermine();
-  }));
-  $$('[data-del-res]').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm('Dieses Ergebnis löschen?')) return;
-    await db.del('results', b.dataset.delRes); renderTermine();
   }));
 }
 
@@ -387,6 +227,26 @@ async function renderWeight() {
   const range = bmi ? gainRange(bmi) : null;
   const gain = last ? last.kg - (profile.weightBefore || weights[0].kg) : 0;
   const due = !last || daysBetween(last.date, today()) >= 7;
+  let status = '';
+  if (last && range) {
+    const wk = pDays(last.date) / 7;
+    const [lo, hi] = corridorAt(range, wk);
+    const loKg = (profile.weightBefore || weights[0].kg) + lo;
+    const hiKg = (profile.weightBefore || weights[0].kg) + hi;
+    const tol = 0.3;
+    let cls, head, text;
+    if (last.kg < loKg - tol) {
+      cls = 'warn'; head = 'Etwas weniger als empfohlen';
+      text = `Für SSW ${sswLabel(pDays(last.date))} wären ${num(loKg, 1)} bis ${num(hiKg, 1)} kg zu erwarten. Gerade im ersten Drittel ist das oft normal, zum Beispiel bei Übelkeit. Sprich es bei der nächsten Vorsorge an, wenn es so bleibt.`;
+    } else if (last.kg > hiKg + tol) {
+      cls = 'warn'; head = 'Etwas mehr als empfohlen';
+      text = `Für SSW ${sswLabel(pDays(last.date))} wären ${num(loKg, 1)} bis ${num(hiKg, 1)} kg zu erwarten. Einzelne Werte schwanken, zum Beispiel durch Wasser. Wenn es über mehrere Wochen so bleibt, sprich es bei der Vorsorge an.`;
+    } else {
+      cls = 'ok'; head = 'Im gesunden Bereich';
+      text = `Für SSW ${sswLabel(pDays(last.date))} sind ${num(loKg, 1)} bis ${num(hiKg, 1)} kg zu erwarten. Weiter so!`;
+    }
+    status = `<div class="food ${cls}"><div class="food-head"><span class="dot">${cls === 'ok' ? '✓' : '!'}</span><div><strong>${head}</strong></div></div><p>${text}</p></div>`;
+  }
 
   view.innerHTML = `
     <section class="card ${due ? 'banner' : ''}">
@@ -399,11 +259,12 @@ async function renderWeight() {
       ${!due ? `<p class="muted">Nächste Abfrage ${relDays(addDays(last.date, 7))}.</p>` : ''}
     </section>
     <section class="card">
-      <h2>Verlauf</h2>
+      <h2>Gewichtszunahme</h2>
+      ${status}
       ${weights.length ? weightChart(weights) : '<p class="muted">Noch keine Werte.</p>'}
       ${last ? `<p>Aktuell <strong>${num(last.kg, 1)} kg</strong> · ${gain >= 0 ? '+' : ''}${num(gain, 1)} kg seit vor der Schwangerschaft.</p>` : ''}
       ${range ? `<p class="muted">Der grüne Bereich zeigt die empfohlene Zunahme für deinen BMI vor der Schwangerschaft (${num(bmi, 1)}): insgesamt ${num(range[0], 1)} bis ${num(range[1], 0)} kg bis zur Geburt. Jede Schwangerschaft ist anders. Sprich Abweichungen mit deiner Ärztin oder Hebamme ab.</p>`
-        : `<p class="muted">Trag unter <a href="#/profil">Profil</a> deine Größe ein, dann zeigt die Kurve den empfohlenen Bereich.</p>`}
+        : `<p class="muted">Trag unter <a href="#/einstellungen">Einstellungen</a> deine Größe ein, dann zeigt die Kurve den empfohlenen Bereich.</p>`}
     </section>
     <section class="card">
       <h2>Alle Werte</h2>
@@ -422,114 +283,6 @@ async function renderWeight() {
     if (!confirm('Diesen Wert löschen?')) return;
     await db.del('weights', b.dataset.del); renderWeight();
   }));
-}
-
-// ---------- Fotos ----------
-async function compress(file) {
-  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  const max = 1400;
-  const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * s);
-  c.height = Math.round(bmp.height * s);
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
-}
-
-function photoGrid(photos) {
-  const byWeek = new Map();
-  for (const p of photos) {
-    const w = Math.floor(pDays(p.date) / 7);
-    if (!byWeek.has(w)) byWeek.set(w, { ultraschall: [], bauch: [] });
-    byWeek.get(w)[p.kind].push(p);
-  }
-  const weeks = [...byWeek.keys()].sort((a, b) => b - a);
-  if (!weeks.length) return '<p class="muted">Noch keine Fotos.</p>';
-  const cell = list => list.length
-    ? list.map(p => `<button class="thumb" data-photo="${p.id}"><img src="${blobUrl(p.blob)}" alt="${p.kind === 'bauch' ? 'Bauchfoto' : 'Ultraschallbild'} vom ${fmtDate(p.date, { day: 'numeric', month: 'long' })}" loading="lazy"></button>`).join('')
-    : '<div class="thumb empty">–</div>';
-  return `<div class="compare">
-    <div class="compare-head"><span>Woche</span><span>Ultraschall</span><span>Bauch</span></div>
-    ${weeks.map(w => `<div class="compare-row">
-      <span class="wk">SSW<br><strong>${w}</strong></span>
-      <div class="cell">${cell(byWeek.get(w).ultraschall)}</div>
-      <div class="cell">${cell(byWeek.get(w).bauch)}</div>
-    </div>`).join('')}
-  </div>`;
-}
-
-function bindPhotoGrid(photos, after) {
-  $$('[data-photo]').forEach(b => b.addEventListener('click', () => {
-    const p = photos.find(x => x.id === b.dataset.photo);
-    openLightbox(p, after);
-  }));
-}
-
-function openLightbox(p, after) {
-  const lb = $('#lightbox');
-  lb.hidden = false;
-  lb.innerHTML = `<div class="lb-inner" role="dialog" aria-modal="true" aria-label="Foto">
-    <img src="${blobUrl(p.blob)}" alt="">
-    <div class="lb-bar">
-      <span>${p.kind === 'bauch' ? 'Bauch' : 'Ultraschall'} · ${fmtDate(p.date, { day: 'numeric', month: 'long', year: 'numeric' })} · SSW ${sswLabel(pDays(p.date))}${p.note ? ' · ' + esc(p.note) : ''}</span>
-      <button class="btn small danger" id="lbDel">Löschen</button>
-      <button class="btn small" id="lbClose">Schließen</button>
-    </div></div>`;
-  $('#lbClose').addEventListener('click', closeLightbox);
-  lb.addEventListener('click', e => { if (e.target === lb) closeLightbox(); }, { once: true });
-  $('#lbDel').addEventListener('click', async () => {
-    if (!confirm('Dieses Foto löschen?')) return;
-    await db.del('photos', p.id);
-    closeLightbox();
-    after();
-  });
-}
-function closeLightbox() {
-  const lb = $('#lightbox');
-  lb.hidden = true;
-  lb.innerHTML = '';
-}
-
-async function renderPhotos() {
-  const photos = (await db.all('photos')).sort((a, b) => a.date.localeCompare(b.date));
-  view.innerHTML = `
-    <section class="card">
-      <h2>📷 Foto hinzufügen</h2>
-      <form id="pF" class="form">
-        <div class="seg" role="radiogroup" aria-label="Art des Fotos">
-          <label><input type="radio" name="kind" value="ultraschall" checked><span>Ultraschall</span></label>
-          <label><input type="radio" name="kind" value="bauch"><span>Bauch</span></label>
-        </div>
-        <label>Foto<input type="file" name="file" accept="image/*" required></label>
-        <div class="row">
-          <label>Datum<input type="date" name="date" value="${today()}" required></label>
-          <label>Notiz (optional)<input name="note"></label>
-        </div>
-        <button class="btn primary">Foto speichern</button>
-      </form>
-      <p class="hint-text">Tipp für die Bauchfotos: immer am gleichen Ort, im gleichen Licht und von der Seite. Dann sieht man die Entwicklung am besten.</p>
-    </section>
-    <section class="card">
-      <h2>Gegenüberstellung</h2>
-      ${photoGrid(photos)}
-    </section>`;
-  $('#pF').addEventListener('submit', async e => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    const file = fd.get('file');
-    if (!file || !file.size) return;
-    const btn = e.target.querySelector('button');
-    btn.disabled = true; btn.textContent = 'Speichere …';
-    try {
-      const blob = await compress(file);
-      await db.put('photos', { id: uid(), kind: fd.get('kind'), date: fd.get('date'), note: fd.get('note').trim(), blob });
-      toast('Foto gespeichert');
-    } catch (err) {
-      alert('Das Foto konnte nicht gespeichert werden: ' + err.message);
-    }
-    renderPhotos();
-  });
-  bindPhotoGrid(photos, renderPhotos);
 }
 
 // ---------- Mahlzeiten ----------
@@ -587,6 +340,13 @@ async function renderMeals() {
         <strong>${mealDate === today() ? 'Heute' : fmtDate(mealDate, { weekday: 'long', day: 'numeric', month: 'long' })}</strong>
         <button class="btn small" id="nextDay" aria-label="Nächster Tag" ${mealDate >= today() ? 'disabled' : ''}>›</button>
       </div>
+      <h2 class="mt">Was brauchst du, was hast du gegessen?</h2>
+      <p class="muted">SSW ${sswLabel(days)} · ${tri}. Drittel${profile.jodTab || profile.dhaTab ? ' · Tabletten aus den Einstellungen sind eingerechnet' : ''}</p>
+      ${bars(tot, need)}
+    </section>
+
+    <section class="card">
+      <h2>Gegessen</h2>
       <form id="mF" class="form">
         <div class="row">
           <label>Mahlzeit<select name="type">${MEAL_TYPES.map(t => `<option>${t}</option>`).join('')}</select></label>
@@ -610,13 +370,7 @@ async function renderMeals() {
     </section>
 
     <section class="card">
-      <h2>Tagesbedarf ${mealDate === today() ? 'heute' : ''}</h2>
-      <p class="muted">SSW ${sswLabel(days)} · ${tri}. Drittel${profile.jodTab || profile.dhaTab ? ' · Tabletten aus dem Profil sind eingerechnet' : ''}</p>
-      ${bars(tot, need)}
-    </section>
-
-    <section class="card">
-      <h2>Diese Woche</h2>
+      <h2>Diese Woche und Ideen</h2>
       ${weekHtml}
       <div class="focus"><strong>Schwerpunkt SSW ${sswLabel(curDays())}:</strong> ${FOCUS[tri].text}</div>
       <h3>Empfohlene Lebensmittel für ${esc(gapNames)}</h3>
@@ -704,7 +458,7 @@ async function renderProfil() {
     </section>
     <section class="card">
       <h2>Daten sichern</h2>
-      <p>Alle Einträge und Fotos liegen nur auf diesem Gerät. Wenn der Browser-Speicher gelöscht wird oder das Handy kaputtgeht, sind sie weg. Mach deshalb ab und zu eine Sicherung.</p>
+      <p>Alle Einträge liegen nur auf diesem Gerät. Wenn der Browser-Speicher gelöscht wird oder das Handy kaputtgeht, sind sie weg. Mach deshalb ab und zu eine Sicherung.</p>
       <div class="btn-row">
         <button class="btn" id="exportBtn">Sicherung herunterladen</button>
         <label class="btn">Sicherung laden<input type="file" id="importFile" accept="application/json,.json" hidden></label>
@@ -741,9 +495,9 @@ async function renderProfil() {
   $('#exportBtn').addEventListener('click', exportData);
   $('#importFile').addEventListener('change', e => importData(e.target.files[0]));
   $('#wipeBtn').addEventListener('click', async () => {
-    if (!confirm('Wirklich ALLE Daten und Fotos löschen? Das lässt sich nicht rückgängig machen.')) return;
+    if (!confirm('Wirklich ALLE Daten löschen? Das lässt sich nicht rückgängig machen.')) return;
     for (const s of db.STORES) await db.clear(s);
-    location.hash = '#/start';
+    location.hash = '#/essen';
     route();
   });
   if (navigator.storage?.estimate) {

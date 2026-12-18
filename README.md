@@ -1,6 +1,6 @@
 # Olis App
 
-Web-App für die Schwangerschaft: Lebensmittel-Check („Kann ich das essen?“), Termine und Untersuchungen, wöchentliche Gewichtskurve, Ultraschall- und Bauchfotos im Vergleich sowie ein Mahlzeiten-Tagebuch mit Nährstoffbedarf und Wochenvorschlägen.
+Web-App für die Schwangerschaft mit drei Bereichen: „Was kann ich essen?“ (Ampel aus dem Flyer), Nährstoffbedarf am Tag (Bedarf und Gegessenes) und Gewicht (wöchentliche Abfrage mit Bewertung der Zunahme).
 
 - Läuft ohne Server direkt über GitHub Pages und lässt sich auf dem Handy installieren („Zum Startbildschirm hinzufügen“).
 - Alle Daten und Fotos bleiben im Browser auf dem Gerät (IndexedDB). Unter „Profil & Daten“ gibt es eine Sicherung zum Herunterladen.
